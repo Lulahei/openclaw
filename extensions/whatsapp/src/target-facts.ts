@@ -4,7 +4,7 @@ import {
   isWhatsAppGroupJid,
   isWhatsAppNewsletterJid,
   normalizeWhatsAppTarget,
-} from "./normalize.js";
+} from "./normalize-target.js";
 import { toWhatsappJid, toWhatsappJidWithLid, type JidToE164Options } from "./targets-runtime.js";
 
 const TARGET_FORMAT_HINT = "<E.164|group JID|newsletter JID>";
@@ -66,6 +66,12 @@ function authorizeDirectTarget(params: {
   const normalizedAllowFrom = allowFrom
     .map((entry) => normalizeTargetForFacts(entry)?.normalizedTarget ?? null)
     .filter((entry): entry is string => Boolean(entry));
+  if (allowFrom.length > 0 && normalizedAllowFrom.length === 0) {
+    return {
+      allowed: false,
+      error: new Error('WhatsApp allowFrom has no valid entries. Use E.164 numbers or "*".'),
+    };
+  }
   if (normalizedAllowFrom.length === 0 || normalizedAllowFrom.includes(params.normalizedTarget)) {
     return { allowed: true };
   }
