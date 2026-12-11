@@ -37,7 +37,6 @@ export function isWhatsAppUserTarget(value: string): boolean {
   return WHATSAPP_USER_JID_RE.test(candidate) || WHATSAPP_LEGACY_USER_JID_RE.test(candidate);
 }
 
-/** Policy identity and delivery input must be derived from the same address parse. */
 export function parseWhatsAppTarget(value: string): {
   normalizedTarget: string;
   deliveryTarget: string;
@@ -65,7 +64,6 @@ export function parseWhatsAppTarget(value: string): {
         : normalizeE164(localPart);
     return {
       normalizedTarget,
-      // Ordinary phone JIDs must still pass through the phone-to-LID mapping.
       deliveryTarget: server === "s.whatsapp.net" ? normalizedTarget : candidate,
     };
   }

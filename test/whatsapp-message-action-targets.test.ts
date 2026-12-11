@@ -25,7 +25,6 @@ const socket = vi.hoisted(() => ({
   sendPresenceUpdate: vi.fn(async () => {}),
 }));
 
-// Only the external transport is replaced; policy, resolution, and send API stay real.
 vi.mock("baileys", async (importOriginal) => {
   const actual = await importOriginal<typeof import("baileys")>();
   const { EventEmitter } = await import("node:events");
@@ -134,7 +133,6 @@ it("delivers same-chat phone JIDs through LID mapping and rejects a same-digit L
           agentId: "main",
           workspaceDir: state.workspaceDir,
           toolContext: { currentChannelProvider: "whatsapp", currentChannelId: phone },
-          callerRecordsDestinationHistory: true,
           gatewayOwnedDelivery: true,
         });
       await dispatch(phoneJid);

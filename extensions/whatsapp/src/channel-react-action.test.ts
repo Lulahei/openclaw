@@ -41,16 +41,6 @@ vi.mock("./channel-react-action.runtime.js", async (importOriginal) => {
       args: Record<string, unknown>;
       toolContext?: { currentMessageId?: string | number | null };
     }) => args.messageId ?? toolContext?.currentMessageId ?? null,
-    readStringOrNumberParam: (params: Record<string, unknown>, key: string) => {
-      const value = params[key];
-      if (typeof value === "number" && Number.isFinite(value)) {
-        return value;
-      }
-      if (typeof value === "string" && value.trim()) {
-        return value;
-      }
-      return undefined;
-    },
     resolveWhatsAppTargetFacts: (await import("./target-facts.js")).resolveWhatsAppTargetFacts,
     readStringParam: (
       params: Record<string, unknown>,

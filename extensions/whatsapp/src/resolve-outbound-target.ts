@@ -1,4 +1,3 @@
-// Whatsapp plugin module implements resolve outbound target behavior.
 import { resolveWhatsAppTargetFacts } from "./target-facts.js";
 
 export type WhatsAppOutboundTargetResolution =

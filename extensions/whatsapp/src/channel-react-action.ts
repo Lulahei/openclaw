@@ -12,7 +12,6 @@ import {
   resolveReactionMessageId,
   resolveWhatsAppTargetFacts,
   handleWhatsAppAction,
-  normalizeWhatsAppTarget,
   readStringParam,
   sendMessageWhatsApp,
   type OpenClawConfig,
@@ -203,9 +202,7 @@ export async function handleWhatsAppMessageAction(params: WhatsAppMessageActionP
   const explicitParticipant = readStringParam(params.params, "participant");
   const participantTargetFacts = explicitTargetFacts ?? currentTargetFacts;
   const inferredParticipant =
-    explicitParticipant ||
-    !targetsCurrentMessage ||
-    participantTargetFacts?.chatType !== "group"
+    explicitParticipant || !targetsCurrentMessage || participantTargetFacts?.chatType !== "group"
       ? undefined
       : typeof params.requesterSenderId === "string" && params.requesterSenderId.trim().length > 0
         ? params.requesterSenderId.trim()
