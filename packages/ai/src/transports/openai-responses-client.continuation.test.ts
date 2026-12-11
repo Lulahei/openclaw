@@ -335,6 +335,98 @@ describe("native OpenAI Responses SSE continuation", () => {
     },
   );
 
+  it.each([
+    { store: false, stored: false },
+    { store: true, stored: true },
+    { store: true, stored: false },
+  ])(
+    "keeps one Persistent deadline across a tool result with store:$store, stored:$stored",
+    async ({ store, stored }) => {
+      const requestModel = { ...astra, id: "gpt-6.3-astra", reasoning: true };
+      const call = { ...wireCall("lookup", "lookup"), status: "completed" };
+      const timing = [
+        {
+          type: "reasoning_deadline",
+          id: "rd_1",
+          deadline: "2026-12-12T12:00:00Z",
+          reason: "activated",
+        },
+        { type: "current_time_reminder", id: "ctr_1", current_time: "2026-12-11T12:00:00Z" },
+        { type: "clock_call", id: "cc_1", call_id: "time" },
+        { type: "clock_call_output", id: "cco_1", call_id: "time", output: "2026-12-11T12:00:01Z" },
+      ];
+      sseState.outcomes.push(
+        sdkEvents(
+          ...timing.flatMap((item, index) => [
+            outputItem("added", item, index),
+            outputItem("done", item, index),
+          ]),
+          outputItem("added", { ...call, arguments: "" }, timing.length),
+          outputItem("done", call, timing.length),
+          completedResponse("resp_lookup", [...timing, call], { store: stored }),
+        ),
+        sdkUncitedCompletion("resp_answer", "finished"),
+      );
+      const messages: Context["messages"] = [userMessage("look up the result", 1)];
+      const stream = wrapStreamFnWithProviderPromptState({
+        streamFn: createOpenAIResponsesTransportStreamFn(),
+        state: {},
+        persistent: true,
+        effectiveContextTokenBudget: 272_000,
+      });
+      const send = async () => {
+        const options = {
+          apiKey: "synthetic-key",
+          transport: "sse",
+          reasoningEffort: "high",
+          topP: 0.6,
+          temperature: 0.3,
+          onPayload: (payload: unknown) => {
+            return payload && typeof payload === "object" ? { ...payload, store } : payload;
+          },
+        } satisfies OpenAIResponsesOptions;
+        return (
+          await stream(requestModel, { messages, tools: [functionTool("lookup")] }, options)
+        ).result();
+      };
+      const first = await send();
+      expect(first.errorMessage).toBeUndefined();
+      expect(first.stopReason).toBe("toolUse");
+      const tool = first.content.find((item) => item.type === "toolCall");
+      if (!tool) {
+        throw new Error(first.errorMessage ?? "Expected a lookup call");
+      }
+      messages.push(first, {
+        role: "toolResult",
+        toolCallId: tool.id,
+        toolName: tool.name,
+        content: [{ type: "text", text: "42" }],
+        isError: false,
+        timestamp: 2,
+      });
+      const second = await send();
+      expect(second.errorMessage).toBeUndefined();
+      expect(second.stopReason).toBe("stop");
+      expect(sseState.requests).toHaveLength(2);
+      for (const request of sseState.requests) {
+        expect(request.reasoning).toEqual({ experimental: { persistent: { deadline: "24h" } } });
+        expect(request.tools).toContainEqual({ type: "clock" });
+        expect(request.store).toBe(store);
+        expect(request).not.toHaveProperty("temperature");
+        expect(request).not.toHaveProperty("top_p");
+      }
+      const followup = sseState.requests[1];
+      const result = { type: "function_call_output", call_id: "call_lookup", output: "42" };
+      if (stored) {
+        expect(followup).toMatchObject({ previous_response_id: "resp_lookup", input: [result] });
+      } else {
+        expect(followup).not.toHaveProperty("previous_response_id");
+        expect(sseState.requests[0]?.include).toContain("reasoning.encrypted_content");
+        expect(followup?.input).toMatchObject([expect.anything(), ...timing, call, result]);
+      }
+    },
+  );
+
   it("continues after a hosted web search answer with sources through effort and tool turns", async () => {
     const search = completedEvent("resp_search", "searched answer");
     const toolCall = { ...wireCall("lookup", "lookup"), status: "completed" };

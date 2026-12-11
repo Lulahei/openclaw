@@ -190,6 +190,7 @@ export async function resolveNextResponsesEncryptedContentAttempt<
 
 export async function createResponsesStreamWithRecovery(params: {
   client: ResponsesClientLike;
+  preserveReasoningChain?: boolean;
   request: OpenAIResponsesRequestParams;
   requestOptions: { signal?: AbortSignal; headers?: Record<string, string> } | undefined;
   model: Model;
@@ -408,6 +409,9 @@ export async function createResponsesStreamWithRecovery(params: {
             : data;
         return { stream, response, attempt };
       } catch (error) {
+        if (params.preserveReasoningChain) {
+          throw error;
+        }
         let nextAttempt =
           (!responseAccepted ? recoverServiceTier(attempt, error) : undefined) ??
           (await resolveNextResponsesEncryptedContentAttempt(attempt, error, {

@@ -56,9 +56,7 @@ explicit invalidation, and failed-catalog handling remain unchanged.
   OpenClaw visualizations use the `show_widget` tool on supported surfaces.
 
 New OpenAI models can require a newer Codex version than your OpenClaw release
-bundles. The reporter-supplied minimum for GPT-6.2 is Codex `0.166.0`,
-which the current `0.177.1` bundle exceeds. For the evidence limits and
-upgrades between OpenClaw releases, see
+bundles. GPT-6.3 Astra needs Codex `0.177.0` or newer. For upgrades, see
 [Newer installed Codex](/plugins/codex-harness-reference/app-server-transport#newer-installed-codex).
 With a ChatGPT/Codex login, select the **Codex** runtime for your session.
 Installing Codex alone does not fix automatic routing or grant model access.

@@ -63,7 +63,7 @@ export type ResponsesContinuationState = {
   lastResponseItems: ResponseOutputItem[];
   pendingToolCalls?: Array<{ callId: string; itemId?: string }>;
 };
-type ContinuationResponse = { id: string; output: ResponseOutputItem[] };
+type ContinuationResponse = { id: string; output: ResponseOutputItem[]; store?: boolean | null };
 export type ResponsesContinuationStatus =
   | "continued"
   | "explicit_previous_response_id"
@@ -138,6 +138,14 @@ function toolCallOwnerByReplayShape(
   return ownerByReplayShape;
 }
 
+const HOSTED_RESPONSE_ITEMS = new Set([
+  "web_search_call",
+  "reasoning_deadline",
+  "current_time_reminder",
+  "clock_call",
+  "clock_call_output",
+]);
+
 export function recordResponsesContinuationState(
   previous: ResponsesContinuationState | undefined,
   lastRequest: ResponsesContinuationRequest,
@@ -194,7 +202,7 @@ export function recordResponsesContinuationState(
     lastResponseId: response.id,
     // Hosted search runs on the server and has no transcript block, so replay never
     // sends it back. The server keeps it under previous_response_id.
-    lastResponseItems: response.output.filter((item) => item.type !== "web_search_call"),
+    lastResponseItems: response.output.filter((item) => !HOSTED_RESPONSE_ITEMS.has(item.type)),
     pendingToolCalls,
   };
 }
@@ -701,6 +709,48 @@ function connectionIdentity(params: HttpContinuationIdentity): string {
       headers,
     ]),
   );
+}
+
+export class PersistentResponsesTurn {
+  #identity?: string;
+  #previous?: ResponsesContinuationState;
+  #replay?: readonly unknown[];
+
+  prepare(
+    params: HttpContinuationIdentity & {
+      request: ResponsesContinuationRequest;
+      resumingTool: boolean;
+    },
+  ) {
+    const identity = connectionIdentity(params);
+    const previous = this.#previous;
+    const { request, continuationStatus } = resolveResponsesContinuationRequest(
+      previous,
+      params.request,
+    );
+    if (
+      (this.#identity !== undefined && this.#identity !== identity) ||
+      ((this.#identity !== undefined || params.resumingTool) && continuationStatus !== "continued")
+    ) {
+      throw new Error(
+        "Persistent lost the response chain. Check completed tool actions before starting another turn.",
+      );
+    }
+    this.#identity = identity;
+    this.#previous = undefined;
+    const input = this.#replay ? [...this.#replay, ...(request.input ?? [])] : request.input;
+    const wire = this.#replay ? { ...params.request, input } : request;
+    return {
+      request: wire,
+      commit: (response: ContinuationResponse) => {
+        this.#previous = recordResponsesContinuationState(previous, params.request, response, true);
+        this.#replay =
+          params.request.store === true && response.store === true
+            ? undefined
+            : [...(input ?? []), ...response.output];
+      },
+    };
+  }
 }
 
 function continuationKey(sessionId: string, identity: HttpContinuationIdentity): string {

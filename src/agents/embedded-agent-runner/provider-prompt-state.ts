@@ -4,6 +4,7 @@ import {
   modelRequestBodyState,
 } from "@openclaw/ai/internal/model-request-body";
 import {
+  PersistentResponsesTurn,
   responsesPromptObserver,
   type ResponsesPromptObservation,
 } from "@openclaw/ai/internal/openai";
@@ -50,6 +51,7 @@ type ProviderPromptSnapshot = {
 };
 
 export type ProviderPromptState = {
+  persistentReasoning?: PersistentResponsesTurn;
   lastAttempt?: ProviderPromptSnapshot;
   lastRejected?: ProviderPromptSnapshot;
 };
@@ -241,6 +243,7 @@ export function markLastProviderPromptContextRejected(
 /** Hashes the post-onPayload body for context-retry admission. */
 export function wrapStreamFnWithProviderPromptState(params: {
   streamFn: StreamFn;
+  persistent?: boolean;
   state: ProviderPromptState;
   effectiveContextTokenBudget: number;
   recordEvent?: (type: string, data?: Record<string, unknown>) => void;
@@ -260,6 +263,12 @@ export function wrapStreamFnWithProviderPromptState(params: {
     const originalOnPayload = options?.onPayload;
     const observedOptions: NonNullable<Parameters<StreamFn>[2]> = {
       ...options,
+      ...(params.persistent
+        ? {
+            persistentReasoning: (params.state.persistentReasoning ??=
+              new PersistentResponsesTurn()),
+          }
+        : {}),
       onPayload: async (payload, payloadModel) => {
         const replacement = await originalOnPayload?.(payload, payloadModel);
         const preparedPayload = replacement === undefined ? payload : replacement;
