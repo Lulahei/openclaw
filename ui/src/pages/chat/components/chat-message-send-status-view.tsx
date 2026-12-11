@@ -67,7 +67,7 @@ export function ChatSendStatus(props: { status: SendStatus; actions: ChatSendSta
   const retry = () =>
     needsReview() ? (action()?.onAction ?? props.actions.onRetryQueuedMessage) : undefined;
   const discard = () =>
-    needsReview() || reconnecting()
+    needsReview() || reconnecting() || props.status?.state === "submitting"
       ? action()
         ? action()?.onDiscard
         : props.actions.onDiscardQueuedMessage
@@ -80,13 +80,15 @@ export function ChatSendStatus(props: { status: SendStatus; actions: ChatSendSta
         return t("chat.queue.states.needsReview");
       case "waiting-model":
         return t("chat.queue.states.applyingSettings");
+      case "submitting":
       case "waiting-idle":
         return t("chat.queue.states.waitingToSend");
       case "waiting-reconnect":
         return t(
-          reconnecting() ? "chat.queue.states.waitingForReconnect" : "chat.queue.states.sending",
+          reconnecting()
+            ? "chat.queue.states.waitingForReconnect"
+            : "chat.queue.states.waitingToSend",
         );
-      case "submitting":
       case "sending":
         return t("chat.queue.states.sending");
     }
@@ -102,7 +104,9 @@ export function ChatSendStatus(props: { status: SendStatus; actions: ChatSendSta
         >
           <span class="chat-send-status__part">
             <span aria-hidden="true">{"·"}</span>
-            <span>{label(status().state)}</span>
+            <span role="status" aria-live={status().state === "waiting-model" ? "off" : undefined}>
+              {label(status().state)}
+            </span>
           </span>
           <SendStatusAction
             kind="retry"

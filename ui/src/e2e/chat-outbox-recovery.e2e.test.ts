@@ -164,7 +164,7 @@ suite.define(() => {
         const first = await gateway.waitForRequest("chat.send");
         const firstParams = requireRecord(first.params);
         expect(firstParams).toMatchObject({ idempotencyKey: runId, sessionKey, sessionId });
-        const sending = status.getByText("Sending…", { exact: true });
+        const sending = status.getByRole("status").filter({ hasText: "Sending…" });
         await expectBrowser(sending).toBeVisible();
         await expectBrowser(row.locator("time, .chat-send-status button")).toHaveCount(0);
         if (outcome === "duplicate") {
@@ -172,7 +172,7 @@ suite.define(() => {
         }
         await gateway.setOnline(false);
         const pending = row.locator('.chat-send-status[data-send-state="waiting-reconnect"]');
-        await pending.getByText("Waiting for reconnect", { exact: true }).waitFor();
+        await expectBrowser(pending.getByRole("status")).toHaveText("Waiting for reconnect");
         await expectBrowser(userFor(page, prompt, true)).toHaveCount(1);
         expect(await page.locator(".chat-queue__item").count()).toBe(0);
         await expectBrowser(pending.getByRole("button", { name: /Retry/ })).toHaveCount(0);
@@ -234,7 +234,7 @@ suite.define(() => {
               message: "Synthetic admission rejection",
             });
             const failed = row.locator('.chat-send-status[data-send-state="failed"]');
-            await failed.getByText("Not sent", { exact: true }).waitFor();
+            await expectBrowser(failed.getByRole("status")).toHaveText("Not sent");
             await expectBrowser(row.locator("time")).toHaveCount(0);
             await expectBrowser(button(failed, "Discard")).toBeVisible();
             if (artifactDir) {

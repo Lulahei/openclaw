@@ -232,15 +232,15 @@ describe("grouped chat rendering", () => {
     },
     {
       state: "submitting",
-      label: "Sending…",
+      label: "Waiting to send",
       actionLabel: undefined,
       retry: false,
-      discard: false,
+      discard: true,
     },
     { state: "sending", label: "Sending…", actionLabel: undefined, retry: false, discard: false },
     {
       state: "waiting-reconnect",
-      label: "Sending…",
+      label: "Waiting to send",
       actionLabel: undefined,
       retry: false,
       discard: false,
@@ -288,7 +288,10 @@ describe("grouped chat rendering", () => {
       const status = element(".chat-send-status");
       expect(status).not.toBeNull();
       expect(status?.title).toBe("Delivery diagnostic");
-      expect(status?.textContent).toContain(label);
+      const announcement = requireElement('.chat-send-status [role="status"]', HTMLSpanElement);
+      expect(announcement.textContent).toBe(label);
+      expect(announcement.getAttribute("aria-live")).toBe(state === "waiting-model" ? "off" : null);
+      expect(announcement.querySelector("button")).toBeNull();
       expect(status?.textContent).not.toContain("unconfirmed");
       expectAbsent(".chat-group-timestamp");
       const retry = status?.querySelector<HTMLButtonElement>(".chat-send-status__retry");
