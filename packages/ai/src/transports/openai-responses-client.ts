@@ -33,10 +33,7 @@ import {
   safeDebugValue,
   summarizeResponsesPayload,
 } from "./openai-responses-debug.js";
-import {
-  supportsNativeOpenAIResponsesEndpoint,
-  supportsPersistentResponses,
-} from "./openai-responses-endpoint.js";
+import { supportsNativeOpenAIResponsesEndpoint } from "./openai-responses-endpoint.js";
 import { recordResponsesInputReplay } from "./openai-responses-input-replay.js";
 import type { OpenAIResponsesReplayMode } from "./openai-responses-item-recovery.js";
 import {
@@ -191,8 +188,8 @@ function createResponsesTransportExecutor(config: {
           model,
         );
         const client = await config.createClient(model, apiKey, httpHeaders, fetchOverride);
-        const nativeAstra =
-          model.id === "gpt-6-astra" && supportsNativeOpenAIResponsesEndpoint(model);
+        const nativeEndpoint = supportsNativeOpenAIResponsesEndpoint(model);
+        const nativeAstra = model.id === "gpt-6-astra" && nativeEndpoint;
         const asyncToolExecutionEligible =
           nativeAstra &&
           options?.asyncToolExecution === true &&
@@ -213,7 +210,7 @@ function createResponsesTransportExecutor(config: {
           params = sanitizeResponsesImagePayload(params);
           if (persistent) {
             if (
-              !supportsPersistentResponses(model) ||
+              !nativeEndpoint ||
               params.model !== model.id ||
               params.previous_response_id ||
               params.multi_agent?.enabled ||
@@ -287,8 +284,7 @@ function createResponsesTransportExecutor(config: {
           config.httpContinuation &&
           !websocketMode &&
           !getAiTransportHost().requiresManagedTransport(model) &&
-          (supportsNativeOpenAIResponsesEndpoint(model) ||
-            resolveOpenAIResponsesPayloadPolicy(model).explicitContinuationOptIn);
+          (nativeEndpoint || resolveOpenAIResponsesPayloadPolicy(model).explicitContinuationOptIn);
         const persistentClaim = persistent?.prepare({
           apiKey,
           baseUrl: model.baseUrl,
@@ -557,7 +553,7 @@ function createResponsesTransportExecutor(config: {
             throw new Error(output.errorMessage ?? "An unknown error occurred");
           }
           const admitted = transport === "websocket" ? websocketBaseline : continuationBaseline;
-          if (terminal && admitted && supportsNativeOpenAIResponsesEndpoint(model)) {
+          if (terminal && admitted && nativeEndpoint) {
             recordResponsesReasoningState(
               output,
               model,
