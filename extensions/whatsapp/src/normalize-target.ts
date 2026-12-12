@@ -64,7 +64,7 @@ export function parseWhatsAppTarget(value: string): {
         : normalizeE164(localPart);
     return {
       normalizedTarget,
-      deliveryTarget: server === "s.whatsapp.net" ? normalizedTarget : candidate,
+      deliveryTarget: server === "s.whatsapp.net" ? normalizedTarget : candidate.toLowerCase(),
     };
   }
   const legacyPhone = candidate.match(WHATSAPP_LEGACY_USER_JID_RE)?.[1];

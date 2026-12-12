@@ -6,6 +6,7 @@ import { createWhatsAppQaAuthState, whatsappPlugin } from "../extensions/whatsap
 import { setWhatsAppRuntime } from "../extensions/whatsapp/runtime-api.js";
 import type { OpenClawConfig } from "../src/config/config.js";
 import { setRuntimeConfigSnapshot } from "../src/config/runtime-snapshot.js";
+import { resolveAgentExplicitRecipientSession } from "../src/infra/outbound/agent-delivery.js";
 import { runMessageAction } from "../src/infra/outbound/message-action-runner.js";
 import { createTestPluginServiceScheduler } from "../src/plugin-sdk/plugin-test-api.js";
 import { createStartAccountContext } from "../src/plugin-sdk/test-helpers/start-account-context.js";
@@ -65,6 +66,31 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   setActivePluginRegistry(createTestRegistry([]));
+});
+
+it("rejects a recipient outside the selected WhatsApp account's allowFrom before choosing a session", async () => {
+  setActivePluginRegistry(
+    createTestRegistry([{ pluginId: "whatsapp", source: "test", plugin: whatsappPlugin }]),
+  );
+  const cfg: OpenClawConfig = {
+    channels: {
+      whatsapp: { accounts: { default: { allowFrom: ["*"] }, work: { allowFrom: [phone] } } },
+    },
+    session: { dmScope: "per-channel-peer" },
+  };
+  const resolve = (to: string) =>
+    resolveAgentExplicitRecipientSession({
+      cfg,
+      agentId: "main",
+      channel: "whatsapp",
+      accountId: "work",
+      to,
+    });
+
+  expect((await resolve(phoneJid)).sessionKey).toBe(`agent:main:whatsapp:direct:${phone}`);
+  const denied = await resolve("+15555550001");
+  expect(denied.sessionKey).toBeUndefined();
+  expect(denied.error?.message).toContain("not listed in the configured WhatsApp allowFrom policy");
 });
 
 it("delivers same-chat phone JIDs through LID mapping and rejects a same-digit LID before I/O", async () => {

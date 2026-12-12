@@ -14,15 +14,19 @@ function createApi() {
 }
 
 describe("WhatsApp reaction target facts", () => {
-  it.each(["277038292303944:4@lid", "789@hosted.lid", "1555000:2@hosted"])(
-    "accepts formed direct %s reaction chat JIDs",
-    async (chatJid) => {
+  it.each([
+    ["277038292303944:4@LID", "277038292303944:4@lid"],
+    ["789@Hosted.Lid", "789@hosted.lid"],
+    ["1555000:2@HOSTED", "1555000:2@hosted"],
+  ])(
+    "uses the canonical address for the reaction destination and key for %s",
+    async (input, jid) => {
       const { api, sendMessage } = createApi();
-      await api.sendReaction(chatJid, "msg-2", "👍", false);
-      expect(sendMessage).toHaveBeenCalledWith(chatJid, {
+      await api.sendReaction(input, "msg-2", "👍", false);
+      expect(sendMessage).toHaveBeenCalledWith(jid, {
         react: {
           text: "👍",
-          key: { remoteJid: chatJid, id: "msg-2", fromMe: false, participant: undefined },
+          key: { remoteJid: jid, id: "msg-2", fromMe: false, participant: undefined },
         },
       });
     },
