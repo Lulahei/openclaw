@@ -20,6 +20,7 @@ export type WhatsAppTargetFacts = {
   };
   authorization: { allowed: true } | { allowed: false; error: Error };
   wireDelivery: {
+    requestedJid: string;
     jid: string;
     shouldSendComposingPresence: boolean;
     preserveJidAsAuthorizedTarget: boolean;
@@ -98,6 +99,7 @@ export function resolveWhatsAppTargetFacts(
   const { normalizedTarget, deliveryTarget } = targetFacts;
 
   const chatType = chatTypeFor(normalizedTarget);
+  const requestedJid = toWhatsappJid(deliveryTarget);
   return {
     ok: true,
     facts: {
@@ -109,9 +111,10 @@ export function resolveWhatsAppTargetFacts(
           ? authorizeDirectTarget({ normalizedTarget, allowFrom: params.allowFrom })
           : { allowed: true },
       wireDelivery: {
+        requestedJid,
         jid: params.lidOptions
           ? toWhatsappJidWithLid(deliveryTarget, params.lidOptions)
-          : toWhatsappJid(deliveryTarget),
+          : requestedJid,
         shouldSendComposingPresence: chatType !== "channel",
         preserveJidAsAuthorizedTarget: deliveryTarget !== normalizedTarget,
       },

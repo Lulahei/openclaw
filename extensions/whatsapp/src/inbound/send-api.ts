@@ -104,7 +104,7 @@ export function createWebSendApi(params: {
       sendOptions?: ActiveWebSendOptions,
     ): Promise<WhatsAppSendResult> => {
       let mediaType = mediaTypeInput;
-      const jid = resolveOutboundJid(to);
+      const { jid, requestedJid } = resolveOutboundTargetFacts(to).wireDelivery;
       let payload: AnyMessageContent;
       if (mediaBuffer) {
         mediaType ??= "application/octet-stream";
@@ -150,7 +150,7 @@ export function createWebSendApi(params: {
         ...sendOptions?.quotedMessageKey,
         messageId: sendOptions?.quotedMessageKey?.id,
         destinationJid: jid,
-        requestedJid: toWhatsappJid(to),
+        requestedJid,
       });
       const kind = mediaBuffer ? "media" : "text";
       const accountId = sendOptions?.accountId ?? params.defaultAccountId;

@@ -7,6 +7,7 @@ import {
 } from "openclaw/plugin-sdk/channel-send-result";
 import { sendTextMediaPayload } from "openclaw/plugin-sdk/reply-payload";
 import { resolveDefaultWhatsAppAccountId } from "./account-ids.js";
+import { resolveWhatsAppAuthDir } from "./accounts.js";
 import {
   normalizeWhatsAppOutboundPayload,
   normalizeWhatsAppPayloadTextPreservingIndentation as normalizeText,
@@ -35,13 +36,17 @@ const dispatchMessage = async (
     | "forceDocument"
   >,
 ) => {
-  const lookupAccountId =
-    normalizeOptionalAccountId(params.accountId) ?? resolveDefaultWhatsAppAccountId(params.cfg);
   const replyToId = params.replyToId?.trim();
   let quotedMessageKey: WhatsAppSendOptions["quotedMessageKey"];
   if (replyToId) {
-    const targetJid = requireWhatsAppTargetFacts({ target: params.to }).wireDelivery.jid;
-    const cachedMeta = lookupInboundMessageMetaForTarget(lookupAccountId, targetJid, replyToId);
+    const accountId =
+      normalizeOptionalAccountId(params.accountId) ?? resolveDefaultWhatsAppAccountId(params.cfg);
+    const { authDir } = resolveWhatsAppAuthDir({ cfg: params.cfg, accountId });
+    const { requestedJid: targetJid, jid } = requireWhatsAppTargetFacts({
+      target: params.to,
+      lidOptions: { authDir },
+    }).wireDelivery;
+    const cachedMeta = lookupInboundMessageMetaForTarget(accountId, targetJid, replyToId, jid);
     quotedMessageKey = {
       id: replyToId,
       remoteJid: cachedMeta?.remoteJid ?? targetJid,
